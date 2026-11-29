@@ -16,11 +16,12 @@ public sealed class RegisterDatasetHandler
         RegisterDatasetCommand command,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(command);
+
         var dataset = new Dataset(
-            command.FileName,
-            command.Format,
-            command.SizeInBytes,
-            command.ChecksumSha256);
+            command.Name,
+            command.Description,
+            command.OwnerId);
 
         await _repository.AddAsync(dataset, cancellationToken);
 

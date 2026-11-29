@@ -4,111 +4,101 @@ namespace Spherithm.Domain.Tests;
 
 public class DatasetTests
 {
-    private const string ValidChecksum =
-        "a3f5c8d1e2b4a697a3f5c8d1e2b4a697a3f5c8d1e2b4a697a3f5c8d1e2b4a697";
+    private static readonly Guid ValidOwnerId =
+        Guid.Parse("11111111-1111-1111-1111-111111111111");
 
     [Fact]
     public void Constructor_WithValidData_CreatesDataset()
     {
+        var beforeCreation = DateTime.UtcNow;
+
         var dataset = new Dataset(
-            "observation.fits",
-            "FITS",
-            1024,
-            ValidChecksum);
+            "Barnard's Star observations",
+            "SPHEREx observation dataset",
+            ValidOwnerId);
+
+        var afterCreation = DateTime.UtcNow;
 
         Assert.NotEqual(Guid.Empty, dataset.Id);
-        Assert.Equal("observation.fits", dataset.FileName);
-        Assert.Equal("FITS", dataset.Format);
-        Assert.Equal(1024, dataset.SizeInBytes);
-        Assert.Equal(ValidChecksum, dataset.ChecksumSha256);
-        Assert.NotEqual(default, dataset.UploadedAtUtc);
+        Assert.Equal("Barnard's Star observations", dataset.Name);
+        Assert.Equal("SPHEREx observation dataset", dataset.Description);
+        Assert.Equal(ValidOwnerId, dataset.OwnerId);
+        Assert.InRange(
+            dataset.CreatedAtUtc,
+            beforeCreation,
+            afterCreation);
     }
 
     [Fact]
-    public void Constructor_WithEmptyFileName_ThrowsException()
+    public void Constructor_WithEmptyName_ThrowsArgumentException()
     {
         Assert.Throws<ArgumentException>(() =>
-            new Dataset("", "FITS", 1024, ValidChecksum));
+            new Dataset("", "Description", ValidOwnerId));
     }
 
     [Fact]
-    public void Constructor_WithEmptyFormat_ThrowsException()
+    public void Constructor_WithWhitespaceName_ThrowsArgumentException()
     {
         Assert.Throws<ArgumentException>(() =>
-            new Dataset("observation.fits", "", 1024, ValidChecksum));
-    }
-
-    [Theory]
-    [InlineData(0)]
-    [InlineData(-1)]
-    public void Constructor_WithInvalidFileSize_ThrowsException(long size)
-    {
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new Dataset("observation.fits", "FITS", size, ValidChecksum));
-    }
-
-    [Theory]
-    [InlineData("")]
-    [InlineData("invalid-checksum")]
-    [InlineData("a3f5")]
-    public void Constructor_WithInvalidChecksum_ThrowsException(string checksum)
-    {
-        Assert.Throws<ArgumentException>(() =>
-            new Dataset("observation.fits", "FITS", 1024, checksum));
-    }
-    [Fact]
-    public void Constructor_WithNonFitsFormat_ThrowsException()
-    {
-        Assert.Throws<ArgumentException>(() =>
-            new Dataset("observation.fits", "CSV", 1024, ValidChecksum));
+            new Dataset("   ", "Description", ValidOwnerId));
     }
 
     [Fact]
-    public void Constructor_WithUnsupportedExtension_ThrowsException()
+    public void Constructor_WithEmptyOwnerId_ThrowsArgumentException()
     {
         Assert.Throws<ArgumentException>(() =>
-            new Dataset("observation.txt", "FITS", 1024, ValidChecksum));
+            new Dataset("Test dataset", null, Guid.Empty));
     }
 
     [Fact]
-    public void Constructor_WithDirectoryPath_ThrowsException()
+    public void Constructor_WithNameExceeding200Characters_ThrowsArgumentException()
     {
+        var name = new string('A', 201);
+
         Assert.Throws<ArgumentException>(() =>
-            new Dataset(@"C:\Data\observation.fits", "FITS", 1024, ValidChecksum));
+            new Dataset(name, null, ValidOwnerId));
     }
 
     [Fact]
-    public void Constructor_WithLowercaseFormat_NormalizesToFITS()
+    public void Constructor_WithDescriptionExceeding2000Characters_ThrowsArgumentException()
+    {
+        var description = new string('A', 2001);
+
+        Assert.Throws<ArgumentException>(() =>
+            new Dataset("Test dataset", description, ValidOwnerId));
+    }
+
+    [Fact]
+    public void Constructor_TrimsNameAndDescription()
     {
         var dataset = new Dataset(
-            "observation.fits",
-            "fits",
-            1024,
-            ValidChecksum);
+            "  Test dataset  ",
+            "  Test description  ",
+            ValidOwnerId);
 
-        Assert.Equal("FITS", dataset.Format);
-    }
-    [Fact]
-    public void Constructor_WithFitExtension_CreatesDataset()
-    {
-        var dataset = new Dataset(
-            "observation.fit",
-            "FITS",
-            1024,
-            ValidChecksum);
-
-        Assert.Equal("observation.fit", dataset.FileName);
+        Assert.Equal("Test dataset", dataset.Name);
+        Assert.Equal("Test description", dataset.Description);
     }
 
     [Fact]
-    public void Constructor_WithUppercaseChecksum_NormalizesToLowercase()
+    public void Constructor_WithNullDescription_CreatesDataset()
     {
         var dataset = new Dataset(
-            "observation.fits",
-            "FITS",
-            1024,
-            ValidChecksum.ToUpperInvariant());
+            "Test dataset",
+            null,
+            ValidOwnerId);
 
-        Assert.Equal(ValidChecksum, dataset.ChecksumSha256);
+        Assert.Null(dataset.Description);
+    }
+
+    [Fact]
+    public void Constructor_WithWhitespaceDescription_NormalizesToNull()
+    {
+        var dataset = new Dataset(
+            "Test dataset",
+            "   ",
+            ValidOwnerId);
+
+        Assert.Null(dataset.Description);
     }
 }
