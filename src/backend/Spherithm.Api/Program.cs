@@ -6,6 +6,7 @@ using Microsoft.IdentityModel.Tokens;
 using Spherithm.Application.Abstractions;
 using Spherithm.Application.Services;
 using Spherithm.Application.Datasets.Commands;
+using Spherithm.Application.Users.Commands;
 using Spherithm.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -62,6 +63,7 @@ builder.Services.AddAuthorization();
 
 builder.Services.AddScoped<IPlatformStatusService, PlatformStatusService>();
 builder.Services.AddScoped<RegisterDatasetHandler>();
+builder.Services.AddScoped<AuthenticateUserHandler>();
 
 builder.Services.AddInfrastructure(builder.Configuration);
 
