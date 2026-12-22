@@ -117,6 +117,12 @@ public sealed class AuthenticateUserHandlerTests
             LastRequestedEmail = normalizedEmail;
             return Task.FromResult(_user);
         }
+public Task<bool> ProvisionInitialAdministratorAsync(
+    User administrator,
+    CancellationToken cancellationToken = default)
+{
+    return Task.FromResult(false);
+}
     }
 
     private sealed class FakePasswordHashService : IPasswordHashService

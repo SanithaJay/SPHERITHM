@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\backend\Spherithm.Application\Spherithm.Application.csproj" />
+    <ProjectReference Include="..\..\src\backend\Spherithm.Infrastructure\Spherithm.Infrastructure.csproj" />
+  </ItemGroup>
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <UserSecretsId>83425177-67fc-4558-af7c-8b8694ab84dd</UserSecretsId>
+  </PropertyGroup>
+</Project>
