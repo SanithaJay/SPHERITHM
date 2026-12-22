@@ -12,7 +12,7 @@ var connectionString =
 
 if (string.IsNullOrWhiteSpace(connectionString))
 {
-    Console.WriteLine(
+    Console.Error.WriteLine(
         "Database configuration is missing. Configure the existing API user secret.");
     return 1;
 }
@@ -34,15 +34,16 @@ var confirmation = ReadPassword();
 
 Console.WriteLine();
 
-if (password != confirmation)
+if (!string.Equals(password, confirmation, StringComparison.Ordinal))
 {
-    Console.WriteLine("Passwords do not match.");
+    Console.Error.WriteLine("Passwords do not match.");
     return 1;
 }
 
 if (password.Length < 12)
 {
-    Console.WriteLine("Password must contain at least 12 characters.");
+    Console.Error.WriteLine(
+        "Password must contain at least 12 characters.");
     return 1;
 }
 
@@ -63,11 +64,11 @@ var services = new ServiceCollection();
 services.AddInfrastructure(configuration);
 services.AddScoped<ProvisionInitialAdministratorHandler>();
 
-await using var provider = services.BuildServiceProvider();
-await using var scope = provider.CreateAsyncScope();
-
 try
 {
+    await using var provider = services.BuildServiceProvider();
+    await using var scope = provider.CreateAsyncScope();
+
     var handler = scope.ServiceProvider
         .GetRequiredService<ProvisionInitialAdministratorHandler>();
 
@@ -78,23 +79,31 @@ try
 
     if (!created)
     {
-        Console.WriteLine(
+        Console.Error.WriteLine(
             "Provisioning refused: the users table already contains an account.");
         return 1;
     }
 
     Console.WriteLine(
         "Initial Platform Administrator created successfully.");
-
-    Console.WriteLine($"Account: {email}");
     Console.WriteLine("Password stored as a password hash.");
+
     return 0;
 }
-catch (Exception)
+catch (Exception exception)
 {
-    Console.WriteLine(
-        "Provisioning failed. Check database connectivity and application configuration.");
+    Console.Error.WriteLine("Administrator provisioning failed.");
+    Console.Error.WriteLine(
+        $"Error type: {exception.GetType().Name}");
+    Console.Error.WriteLine(
+        $"Diagnostic: {exception.Message}");
+
     return 1;
+}
+finally
+{
+    password = string.Empty;
+    confirmation = string.Empty;
 }
 
 static string ReadPassword()
@@ -122,4 +131,3 @@ static string ReadPassword()
 
     return password.ToString();
 }
-

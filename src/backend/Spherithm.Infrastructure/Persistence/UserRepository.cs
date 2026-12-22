@@ -7,6 +7,11 @@ namespace Spherithm.Infrastructure.Persistence;
 
 public sealed class UserRepository : IUserRepository
 {
+    private const string InitialAdministratorLock =
+        "spherithm_initial_admin_provisioning";
+
+    private const int LockTimeoutSeconds = 15;
+
     private readonly SpherithmDbContext _dbContext;
 
     public UserRepository(SpherithmDbContext dbContext)
@@ -29,28 +34,84 @@ public sealed class UserRepository : IUserRepository
         User administrator,
         CancellationToken cancellationToken = default)
     {
-        await using var transaction =
-            await _dbContext.Database.BeginTransactionAsync(
-                IsolationLevel.Serializable,
+        var connection = _dbContext.Database.GetDbConnection();
+        var openedHere = connection.State != ConnectionState.Open;
+        var lockAcquired = false;
+
+        try
+        {
+            if (openedHere)
+            {
+                await connection.OpenAsync(cancellationToken);
+            }
+
+            await using (var lockCommand = connection.CreateCommand())
+            {
+                lockCommand.CommandText =
+                    $"SELECT GET_LOCK('{InitialAdministratorLock}', {LockTimeoutSeconds})";
+
+                var result = await lockCommand.ExecuteScalarAsync(
+                    cancellationToken);
+
+                lockAcquired = result is not null &&
+                    Convert.ToInt32(result) == 1;
+            }
+
+            if (!lockAcquired)
+            {
+                throw new InvalidOperationException(
+                    "Could not acquire the initial administrator provisioning lock.");
+            }
+
+            await using var transaction =
+                await _dbContext.Database.BeginTransactionAsync(
+                    IsolationLevel.Serializable,
+                    cancellationToken);
+
+            var existingUsers = await _dbContext.Users
+                .AnyAsync(cancellationToken);
+
+            if (existingUsers)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return false;
+            }
+
+            await _dbContext.Users.AddAsync(
+                administrator,
                 cancellationToken);
 
-        var existingUsers = await _dbContext.Users
-            .AnyAsync(cancellationToken);
+            await _dbContext.SaveChangesAsync(cancellationToken);
 
-        if (existingUsers)
-        {
-            await transaction.RollbackAsync(cancellationToken);
-            return false;
+            await transaction.CommitAsync(cancellationToken);
+
+            return true;
         }
+        finally
+        {
+            try
+            {
+                if (lockAcquired &&
+                    connection.State == ConnectionState.Open)
+                {
+                    await using var releaseCommand =
+                        connection.CreateCommand();
 
-        await _dbContext.Users.AddAsync(
-            administrator,
-            cancellationToken);
+                    releaseCommand.CommandText =
+                        $"SELECT RELEASE_LOCK('{InitialAdministratorLock}')";
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
-
-        await transaction.CommitAsync(cancellationToken);
-
-        return true;
+                    await releaseCommand.ExecuteScalarAsync(
+                        CancellationToken.None);
+                }
+            }
+            finally
+            {
+                if (openedHere &&
+                    connection.State != ConnectionState.Closed)
+                {
+                    await connection.CloseAsync();
+                }
+            }
+        }
     }
 }
